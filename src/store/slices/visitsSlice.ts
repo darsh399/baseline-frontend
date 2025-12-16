@@ -1,25 +1,48 @@
-import { createSlice, createAsyncThunk } from '@reduxjs/toolkit'
+import { createAsyncThunk, createSlice } from '@reduxjs/toolkit'
 import api from '../../api/axios'
 
-export const checkIn = createAsyncThunk('visits/checkIn', async (payload: { doctorId: string; visitLocation: { lat: number; lng: number } }) => {
-  const res = await api.post('/visits/check-in', payload)
-  return res.data
-})
+export const checkIn = createAsyncThunk(
+  'visits/checkIn',
+  async (payload: any) => {
+    const res = await api.post('/visits/check-in', payload)
+    return res.data
+  }
+)
 
-export const fetchVisitsForMr = createAsyncThunk('visits/fetchForMr', async (mrId: string) => {
-  const res = await api.get(`/visits/mr/${mrId}`)
-  return res.data
-})
+export const fetchVisitsForMr = createAsyncThunk(
+  'visits/fetchForMr',
+  async (mrId: string) => {
+    const res = await api.get(`/visits/mr/${mrId}`)
+    console.log(`Fetched visits for MR ${mrId}:`, res.data)
+    return res.data
+  }
+)
+
+export const deleteVisit = createAsyncThunk(
+  'visits/delete',
+  async (visitId: string) => {
+    console.log(`Deleting visit with ID: ${visitId}`);
+    await api.delete(`/visits/${visitId}`)
+    return visitId
+  }
+)
 
 const visitsSlice = createSlice({
   name: 'visits',
-  initialState: { items: [], status: 'idle' } as any,
+  initialState: {
+    items: [] as any[]
+  },
   reducers: {},
   extraReducers: (builder) => {
-    builder.addCase(checkIn.pending, (state) => { state.status = 'loading' })
-    builder.addCase(checkIn.fulfilled, (state, action) => { state.status = 'idle'; state.last = action.payload })
-    builder.addCase(checkIn.rejected, (state) => { state.status = 'failed' })
-    builder.addCase(fetchVisitsForMr.fulfilled, (state, action) => { state.items = action.payload })
+    builder.addCase(fetchVisitsForMr.fulfilled, (state, action) => {
+      state.items = action.payload
+    })
+
+    builder.addCase(deleteVisit.fulfilled, (state, action) => {
+      state.items = state.items.filter(
+        (v: any) => v._id !== action.payload
+      )
+    })
   }
 })
 

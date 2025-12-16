@@ -1,62 +1,60 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo } from 'react'
 import { useAppDispatch, useAppSelector } from '../store/hooks'
 import { fetchDoctors } from '../store/slices/doctorsSlice'
-import { checkIn } from '../store/slices/visitsSlice'
-
-type VisitTimeMap = {
-  [doctorId: string]: string
-}
+import { checkIn, fetchVisitsForMr } from '../store/slices/visitsSlice'
 
 export default function MRDashboard() {
   const dispatch = useAppDispatch()
   const doctors = useAppSelector((s: any) => s.doctors.items)
-
-  const [visitedTimes, setVisitedTimes] = useState<VisitTimeMap>({})
+  const visits = useAppSelector((s: any) => s.visits.items)
+  const user = useAppSelector((s: any) => s.auth.user)
 
   useEffect(() => {
     dispatch(fetchDoctors() as any)
-  }, [dispatch])
+    if (user?.id) dispatch(fetchVisitsForMr(user.id) as any)
+  }, [dispatch, user?.id])
 
+  const lastVisitByDoctor = useMemo(() => {
+    const map: any = {}
+
+    visits
+      ?.filter((v: any) => v.isLocationMatched)
+      .sort(
+        (a: any, b: any) =>
+          new Date(b.timestamp).getTime() -
+          new Date(a.timestamp).getTime()
+      )
+      .forEach((v: any) => {
+        const id = v.doctorId?._id || v.doctorId
+        if (!map[id]) {
+          map[id] = new Date(v.timestamp).toLocaleString('en-IN')
+        }
+      })
+
+    return map
+  }, [visits])
+ console.log({ lastVisitByDoctor }) 
   const doCheckIn = async (doctorId: string) => {
-    if (!('geolocation' in navigator)) {
-      return alert('Geolocation not supported')
-    }
-
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
-        const payload = {
-          doctorId,
-          visitLocation: {
-            lat: pos.coords.latitude,
-            lng: pos.coords.longitude
-          }
-        }
+        const res: any = await dispatch(
+          checkIn({
+            doctorId,
+            visitLocation: {
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude
+            }
+          }) as any
+        )
 
-        const res: any = await dispatch(checkIn(payload) as any)
-
-        if (res.payload) {
-          if (res.payload.isLocationMatched) {
-            // ✅ Update visit time ONLY on successful match
-            setVisitedTimes((prev) => ({
-              ...prev,
-              [doctorId]: new Date().toLocaleString('en-IN', {
-                day: '2-digit',
-                month: 'short',
-                year: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-                second: '2-digit',
-                hour12: true
-              })
-            }))
-
-            alert('🟢 Check-in successful (location matched)')
-          } else {
-            alert('🔴 Location mismatch — check-in recorded but not matched')
-          }
+        if (res.payload?.isLocationMatched) {
+          alert('🟢 Check-in successful')
+          dispatch(fetchVisitsForMr(user.id) as any)
+        } else {
+          alert('🔴 Location mismatch')
         }
       },
-      () => alert('Could not get location'),
+      () => alert('Location error'),
       { enableHighAccuracy: true }
     )
   }
@@ -65,57 +63,33 @@ export default function MRDashboard() {
     <div className="container">
       <h2 className="page-title">MR Dashboard</h2>
 
-      <div className="card shadow rounded-md">
-        <h3 className="section-title">Assigned Doctors</h3>
-
-        <div className="table-wrapper">
-          <table className="modern-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Hospital</th>
-                <th>Longitude</th>
-                <th>Latitude</th>
-                <th>Visited Time</th>
-                <th className="text-center">Action</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {doctors?.map((d: any) => (
-                <tr key={d._id}>
-                  <td className="font-semibold">{d.name}</td>
-                  <td>{d.hospital}</td>
-                  <td>{d.location?.lng}</td>
-                  <td>{d.location?.lat}</td>
-
-                  {/* ✅ Show last matched visit time only */}
-                  <td>
-                    {visitedTimes[d._id] ? (
-                      visitedTimes[d._id]
-                    ) : (
-                      <span style={{ color: '#9ca3af' }}>—</span>
-                    )}
-                  </td>
-
-                  <td className="text-center">
-                    <button
-                      className="btn btn-primary btn-small"
-                      onClick={() => doCheckIn(d._id)}
-                    >
-                      Check-in
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          {!doctors?.length && (
-            <p className="empty-text">No doctors assigned</p>
-          )}
-        </div>
-      </div>
+      <table className="modern-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Hospital</th>
+            <th>Latitude</th>
+            <th>Longitude</th>
+            <th>Last Visited</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {doctors?.map((d: any) => (
+            <tr key={d._id}>
+              <td>{d.name}</td>
+              <td>{d.hospital}</td>
+              <td>{d.location?.lat}</td>
+              <td>{d.location?.lng}</td>
+              <td>{lastVisitByDoctor[d._id] || '—'}</td>
+              <td>
+                <button onClick={() => doCheckIn(d._id)}>Check-in</button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
+
