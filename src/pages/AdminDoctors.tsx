@@ -14,7 +14,7 @@ export default function AdminDoctors() {
     dispatch(fetchDoctors() as any)
   }, [dispatch])
 
-  // --- Add doctor form state
+  // Add doctor form state
   const [docName, setDocName] = React.useState('')
   const [hospital, setHospital] = React.useState('')
   const [cabin, setCabin] = React.useState('')
@@ -22,59 +22,76 @@ export default function AdminDoctors() {
   const [lng, setLng] = React.useState('')
   const [radius, setRadius] = React.useState('50')
   const [docErr, setDocErr] = React.useState('')
+  const [showAddDoctor, setShowAddDoctor] = React.useState(false)
 
   const createDoctor = async () => {
     setDocErr('')
     if (!docName.trim()) return setDocErr('Doctor name required')
+
     const la = parseFloat(lat)
     const lo = parseFloat(lng)
     const r = parseFloat(radius)
-    if (Number.isNaN(la) || Number.isNaN(lo)) return setDocErr('Valid lat/lng required')
+
+    if (Number.isNaN(la) || Number.isNaN(lo)) {
+      return setDocErr('Valid latitude & longitude required')
+    }
+
     try {
-      await api.post('/doctors', { name: docName, hospital, cabin, location: { lat: la, lng: lo }, locationRadius: isNaN(r) ? 50 : r })
+      await api.post('/doctors', {
+        name: docName,
+        hospital,
+        cabin,
+        location: { lat: la, lng: lo },
+        locationRadius: isNaN(r) ? 50 : r
+      })
+
       dispatch(fetchDoctors() as any)
+
       setDocName('')
       setHospital('')
       setCabin('')
       setLat('')
       setLng('')
       setRadius('50')
-      alert('Doctor added')
+      setShowAddDoctor(false)
+
+      alert('Doctor added successfully')
     } catch (err: any) {
-      console.error(err)
       setDocErr(err?.response?.data?.message || 'Failed to add doctor')
     }
   }
 
-  // --- Edit / Delete
+  // Delete / Edit
   const [confirmOpen, setConfirmOpen] = React.useState(false)
   const [toDeleteId, setToDeleteId] = React.useState<string | null>(null)
 
   const [editOpen, setEditOpen] = React.useState(false)
   const [editing, setEditing] = React.useState<any | null>(null)
 
-  const askDelete = (id: string) => { setToDeleteId(id); setConfirmOpen(true) }
-  const doDelete = async () => {
-    if (!toDeleteId) return
-    try {
-      await api.delete(`/doctors/${toDeleteId}`)
-      dispatch(fetchDoctors() as any)
-      setConfirmOpen(false)
-      setToDeleteId(null)
-    } catch (err: any) { console.error(err); alert(err?.response?.data?.message || 'Delete failed') }
+  const askDelete = (id: string) => {
+    setToDeleteId(id)
+    setConfirmOpen(true)
   }
 
-  const startEdit = (doc: any) => { setEditing(doc); setEditOpen(true) }
+  const doDelete = async () => {
+    if (!toDeleteId) return
+    await api.delete(`/doctors/${toDeleteId}`)
+    dispatch(fetchDoctors() as any)
+    setConfirmOpen(false)
+    setToDeleteId(null)
+  }
+
+  const startEdit = (doc: any) => {
+    setEditing(doc)
+    setEditOpen(true)
+  }
+
   const submitEdit = async () => {
     if (!editing) return
-    try {
-      const payload: any = { name: editing.name, hospital: editing.hospital, cabin: editing.cabin }
-      if (editing.location?.lat && editing.location?.lng) payload.location = { lat: Number(editing.location.lat), lng: Number(editing.location.lng) }
-      await api.put(`/doctors/${editing._id}`, payload)
-      dispatch(fetchDoctors() as any)
-      setEditOpen(false)
-      setEditing(null)
-    } catch (err: any) { console.error(err); alert(err?.response?.data?.message || 'Update failed') }
+    await api.put(`/doctors/${editing._id}`, editing)
+    dispatch(fetchDoctors() as any)
+    setEditOpen(false)
+    setEditing(null)
   }
 
   const onMapPick = (pos: { lat: number; lng: number }) => {
@@ -83,112 +100,139 @@ export default function AdminDoctors() {
   }
 
   return (
-    <div>
-      <h2 className="text-2xl font-semibold mb-4">Doctors</h2>
+    <div className="container">
+      <h2 className="page-title">Doctors</h2>
 
-      {/* stats */}
-      <div className="mb-4">
-        {/* lazy load AdminStats to avoid heavy bundle in other pages */}
-        <React.Suspense fallback={<div>Loading stats...</div>}>
-          {/* @ts-ignore */}
-          <AdminStats />
-        </React.Suspense>
+      <React.Suspense fallback={<div>Loading stats...</div>}>
+        {/* @ts-ignore */}
+        <AdminStats />
+      </React.Suspense>
+
+      {/* Doctors List */}
+      <div className="bg-white rounded-md shadow overflow-auto mb-6">
+        <table className="modern-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Hospital</th>
+              <th>Cabin</th>
+              <th>Latitude</th>
+              <th>Longitude</th>
+              <th className="text-center">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {doctors?.map((d: any) => (
+              <tr key={d._id}>
+                <td className="font-semibold">{d.name}</td>
+                <td>{d.hospital}</td>
+                <td>{d.cabin}</td>
+                <td>{d.location?.lat ?? '-'}</td>
+                <td>{d.location?.lng ?? '-'}</td>
+                <td className="text-center">
+                  <button className="btn btn-small btn-edit" onClick={() => startEdit(d)}>
+                    Edit
+                  </button>
+                  <button
+                    className="btn btn-small btn-danger ml-2"
+                    onClick={() => askDelete(d._id)}
+                  >
+                    Delete
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
 
-      <section className="mb-6">
-        <h3 className="text-lg font-medium mb-2">Doctors List</h3>
-        <div className="bg-white rounded-md shadow overflow-auto">
-          <table className="min-w-full table-auto">
-            <thead className="bg-gray-50">
-              <tr>
-                <th className="px-4 py-2 text-left">Name</th>
-                <th className="px-4 py-2 text-left">Hospital</th>
-                <th className="px-4 py-2 text-left">Cabin</th>
-                <th className="px-4 py-2 text-left">Latitude</th>
-                <th className="px-4 py-2 text-left">Longitude</th>
-                <th className="px-4 py-2">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {doctors?.map((d: any) => (
-                <tr key={d._id} className="border-t">
-                  <td className="px-4 py-2">{d.name}</td>
-                  <td className="px-4 py-2">{d.hospital}</td>
-                  <td className="px-4 py-2">{d.cabin}</td>
-                  <td className="px-4 py-2">{d.location?.lat ?? '-'}</td>
-                  <td className="px-4 py-2">{d.location?.lng ?? '-'}</td>
-                  <td className="px-4 py-2 text-center">
-                    <button className="btn btn-small btn-edit" onClick={() => startEdit(d)}>Edit</button>
-                    <button className="btn btn-small btn-danger" style={{ marginLeft: 8 }} onClick={() => askDelete(d._id)}>Delete</button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+       {/* Add Doctor Button */}
+      <div className="mb-4">
+        <button
+          className="btn btn-primary"
+          onClick={() => setShowAddDoctor(!showAddDoctor)}
+        >
+          {showAddDoctor ? 'Close Add Doctor' : 'Add Doctor'}
+        </button>
+      </div>
 
-      {/* Delete confirm modal */}
+      {/* Add Doctor Form */}
+      {showAddDoctor && (
+        <section className="add-doctor-section">
+          <div className="auth-card add-doctor-card">
+            <label>Name</label>
+            <input value={docName} onChange={(e) => setDocName(e.target.value)} />
+
+            <label>Hospital</label>
+            <input value={hospital} onChange={(e) => setHospital(e.target.value)} />
+
+            <label>Cabin</label>
+            <input value={cabin} onChange={(e) => setCabin(e.target.value)} />
+
+            <label>Latitude / Longitude</label>
+            <div className="flex gap-2">
+              <input value={lat} readOnly placeholder="Latitude" />
+              <input value={lng} readOnly placeholder="Longitude" />
+            </div>
+
+            <label>Accept Radius (meters)</label>
+            <input value={radius} onChange={(e) => setRadius(e.target.value)} />
+
+            {docErr && <div className="error">{docErr}</div>}
+
+            <div className="mt-3 flex gap-2">
+              <button className="btn btn-primary" onClick={createDoctor}>
+                Save Doctor
+              </button>
+              <button className="btn btn-outline" onClick={() => setShowAddDoctor(false)}>
+                Cancel
+              </button>
+            </div>
+
+            <div className="mt-3 map-wrapper">
+              <MapPicker
+                center={
+                  lat && lng
+                    ? { lat: parseFloat(lat), lng: parseFloat(lng) }
+                    : undefined
+                }
+                onChange={onMapPick}
+              />
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* Delete Modal */}
       <Modal open={confirmOpen} title="Confirm delete" onClose={() => setConfirmOpen(false)}>
-        <p>Are you sure you want to delete this doctor?</p>
-        <div style={{ marginTop: 12, display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-          <button className="btn btn-outline" onClick={() => setConfirmOpen(false)}>Cancel</button>
-          <button className="btn btn-danger" onClick={doDelete}>Delete</button>
+        <p>Are you sure?</p>
+        <div className="flex gap-2 mt-3 justify-end">
+          <button className="btn btn-outline" onClick={() => setConfirmOpen(false)}>
+            Cancel
+          </button>
+          <button className="btn btn-danger" onClick={doDelete}>
+            Delete
+          </button>
         </div>
       </Modal>
 
-      {/* Edit doctor modal */}
-      <Modal open={editOpen} title="Edit doctor" onClose={() => setEditOpen(false)}>
+      {/* Edit Modal */}
+      <Modal open={editOpen} title="Edit Doctor" onClose={() => setEditOpen(false)}>
         {editing && (
-          <div>
+          <>
             <label>Name</label>
             <input value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
             <label>Hospital</label>
             <input value={editing.hospital} onChange={(e) => setEditing({ ...editing, hospital: e.target.value })} />
             <label>Cabin</label>
             <input value={editing.cabin} onChange={(e) => setEditing({ ...editing, cabin: e.target.value })} />
-            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
-              <input value={editing.location?.lat ?? ''} placeholder="Latitude" onChange={(e) => setEditing({ ...editing, location: { ...(editing.location || {}), lat: e.target.value } })} />
-              <input value={editing.location?.lng ?? ''} placeholder="Longitude" onChange={(e) => setEditing({ ...editing, location: { ...(editing.location || {}), lng: e.target.value } })} />
-            </div>
-            <div style={{ marginTop: 12, display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <div className="mt-3 flex gap-2 justify-end">
               <button className="btn btn-outline" onClick={() => setEditOpen(false)}>Cancel</button>
               <button className="btn btn-edit" onClick={submitEdit}>Save</button>
             </div>
-          </div>
+          </>
         )}
       </Modal>
-
-      <section>
-        <h3 className="text-lg font-medium mb-2">Add Doctor</h3>
-        <div className="auth-card">
-          <label>Name</label>
-          <input value={docName} onChange={(e) => setDocName(e.target.value)} />
-
-          <label>Hospital</label>
-          <input value={hospital} onChange={(e) => setHospital(e.target.value)} />
-
-          <label>Cabin</label>
-          <input value={cabin} onChange={(e) => setCabin(e.target.value)} />
-
-          <label>Latitude / Longitude</label>
-          <div className="flex gap-2 mt-2">
-            <input value={lat} readOnly placeholder="Latitude" />
-            <input value={lng} readOnly placeholder="Longitude" />
-          </div>
-
-          <label>Accept Radius (meters)</label>
-          <input value={radius} onChange={(e) => setRadius(e.target.value)} placeholder="50" />
-
-          {docErr && <div className="error">{docErr}</div>}
-          <div className="mt-3">
-            <button className="btn-primary" onClick={createDoctor}>Add Doctor</button>
-          </div>
-          <div className="mt-3">
-            <MapPicker center={lat && lng ? { lat: parseFloat(lat), lng: parseFloat(lng) } : undefined} onChange={onMapPick} />
-          </div>
-        </div>
-      </section>
     </div>
   )
 }

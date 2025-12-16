@@ -94,6 +94,135 @@ const GlobalStyle = createGlobalStyle`
     .card-grid{grid-template-columns:1fr}
     .header-inner{flex-direction:column;gap:12px}
   }
+
+  /* MR Dashboard */
+.page-title {
+  font-size: 1.6rem;
+  font-weight: 700;
+  margin-bottom: 1rem;
+  color: var(--primary);
+}
+
+.section-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin-bottom: 12px;
+  color: #111827;
+}
+
+.card {
+  background: var(--card);
+  padding: 16px;
+  border-radius: 10px;
+}
+
+.table-wrapper {
+  overflow-x: auto;
+}
+
+.modern-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: #fff;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.modern-table thead th {
+  background: #f1f5f9;
+  font-size: 0.85rem;
+  letter-spacing: 0.02em;
+}
+
+.modern-table tbody tr {
+  transition: background 0.2s ease;
+}
+
+.modern-table tbody tr:hover {
+  background: #f8fafc;
+}
+
+.modern-table td {
+  font-size: 0.9rem;
+  color: #334155;
+}
+
+/* Buttons */
+.btn-primary {
+  background: var(--primary);
+  color: #fff;
+  border: none;
+}
+
+.btn-primary:hover {
+  opacity: 0.9;
+}
+
+.empty-text {
+  text-align: center;
+  padding: 16px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* Add Doctor Section */
+.add-doctor-section {
+  margin-top: 24px;
+  animation: slideDown 0.3s ease;
+}
+
+.add-doctor-card {
+  border: 1px solid #eef2f7;
+  background: linear-gradient(180deg, #ffffff, #f9fafb);
+}
+
+.add-doctor-card label {
+  display: block;
+  margin-top: 12px;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #374151;
+}
+
+.add-doctor-card input {
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid #e5e7eb;
+}
+
+.add-doctor-card input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.map-wrapper {
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+}
+
+.error {
+  margin-top: 8px;
+  font-size: 0.85rem;
+  color: var(--danger);
+}
+
+@keyframes slideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+
 `
 
 export default GlobalStyle
